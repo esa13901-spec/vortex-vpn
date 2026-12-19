@@ -19,9 +19,37 @@ jobs:
       - name: Extract project ZIP
         run: |
           mkdir extracted
-          unzip -q *.zip -d extracted
+          unzip -q VortexVPN-GitHub-build-ready.zip -d extracted
           PROJECT_DIR=$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)
           cp -R "$PROJECT_DIR"/. .
+
+      - name: Fix MainActivity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = list(Path("app").rglob("MainActivity.kt"))
+          if not files:
+              raise SystemExit("MainActivity.kt not found")
+
+          p = files[0]
+          s = p.read_text()
+
+          s = s.replace(
+              "import android.app.Activity",
+              "import androidx.activity.ComponentActivity"
+          )
+          s = s.replace(
+              "class MainActivity : Activity()",
+              "class MainActivity : ComponentActivity()"
+          )
+
+          if "class MainActivity : ComponentActivity()" not in s:
+              raise SystemExit("MainActivity fix failed")
+
+          p.write_text(s)
+          print("MainActivity fixed successfully")
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v5
