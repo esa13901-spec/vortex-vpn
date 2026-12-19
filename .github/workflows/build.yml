@@ -28,7 +28,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           p = Path("app/src/main/java/com/vortexvpn/app/MainActivity.kt")
           if not p.exists():
               raise SystemExit("MainActivity.kt not found")
@@ -43,7 +42,6 @@ jobs:
               "class MainActivity : Activity()",
               "class MainActivity : ComponentActivity()"
           )
-
           start = s.find("    private fun buildUi() {")
           end = s.find("    /** Launches Cloudflare", start)
 
@@ -55,7 +53,6 @@ jobs:
               val panel = Color.rgb(22, 32, 49)
               val accent = Color.rgb(45, 220, 180)
               val muted = Color.rgb(160, 177, 198)
-
               fun label(value: String, size: Float, color: Int = Color.WHITE) =
                   TextView(this).apply {
                       text = value
@@ -64,7 +61,6 @@ jobs:
                       gravity = Gravity.CENTER
                       setPadding(8, 8, 8, 8)
                   }
-
               fun button(value: String, action: () -> Unit) =
                   Button(this).apply {
                       text = value
@@ -77,7 +73,6 @@ jobs:
                   setPadding(20, 18, 20, 20)
                   setBackgroundColor(bg)
               }
-
               val header = LinearLayout(this).apply {
                   orientation = LinearLayout.HORIZONTAL
                   gravity = Gravity.CENTER_VERTICAL
@@ -87,7 +82,6 @@ jobs:
                   label("VORTEX", 27f, accent),
                   LinearLayout.LayoutParams(0, -2, 1f)
               )
-
               val menuButton = Button(this).apply {
                   text = "☰"
                   textSize = 23f
@@ -99,7 +93,6 @@ jobs:
               root.addView(
                   label("اتصال امن و خصوصی", 14f, muted)
               )
-
               val card = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL
                   gravity = Gravity.CENTER
@@ -113,14 +106,12 @@ jobs:
               card.addView(
                   label("پروفایل انتخاب‌شده", 12f, muted)
               )
-
               selectedName = label("پروفایلی انتخاب نشده", 15f)
               card.addView(selectedName)
 
               val cardParams = LinearLayout.LayoutParams(-1, -2)
               cardParams.setMargins(0, 25, 0, 20)
               root.addView(card, cardParams)
-
               val connect = button("اتصال") {
                   if (selectedConfig.isNullOrBlank()) {
                       showStatus("ابتدا یک کانفیگ WireGuard وارد کنید")
@@ -133,7 +124,6 @@ jobs:
                       }
                   }
               }
-
               connect.textSize = 19f
               connect.setTextColor(Color.rgb(5, 25, 23))
               connect.setBackgroundTintList(
@@ -145,7 +135,6 @@ jobs:
               val disconnect = button("قطع اتصال") {
                   disconnectNow()
               }
-
               val disconnectParams = LinearLayout.LayoutParams(-1, 52)
               disconnectParams.setMargins(0, 12, 0, 0)
               root.addView(disconnect, disconnectParams)
@@ -153,7 +142,6 @@ jobs:
               root.addView(
                   label("WireGuard VPN", 12f, muted)
               )
-
               feedUrl = EditText(this).apply {
                   setText(prefs.getString("feed_url", "") ?: "")
                   hint = "آدرس HTTPS فهرست سرورها"
@@ -163,14 +151,12 @@ jobs:
                   setPadding(12, 10, 12, 10)
                   setBackgroundColor(panel)
               }
-
               serverList = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL
               }
 
               menuButton.setOnClickListener { anchor ->
                   val popup = PopupMenu(this, anchor)
-
                   popup.menu.add("افزودن کانفیگ WireGuard")
                       .setOnMenuItemClickListener {
                           filePicker.launch(
@@ -178,7 +164,6 @@ jobs:
                           )
                           true
                       }
-
                   popup.menu.add("مدیریت سرورها")
                       .setOnMenuItemClickListener {
                           val content = LinearLayout(this).apply {
@@ -189,7 +174,6 @@ jobs:
                           content.addView(
                               label("فهرست سرورهای اختصاصی", 16f, Color.BLACK)
                           )
-
                           content.addView(feedUrl)
 
                           content.addView(
@@ -197,7 +181,6 @@ jobs:
                                   refreshServers()
                               }
                           )
-
                           val scroll = ScrollView(this)
                           scroll.addView(serverList)
                           content.addView(
@@ -208,7 +191,6 @@ jobs:
                           content.addView(
                               label("سرورهای VPNBook", 16f, Color.BLACK)
                           )
-
                           vpnBookServers.forEach { server ->
                               content.addView(
                                   button(server) {
@@ -233,7 +215,6 @@ jobs:
                                   }
                               )
                           }
-
                           android.app.AlertDialog.Builder(this)
                               .setTitle("مدیریت سرورها")
                               .setView(content)
@@ -242,7 +223,6 @@ jobs:
 
                           true
                       }
-
                   popup.menu.add("وب‌سایت VPNBook")
                       .setOnMenuItemClickListener {
                           startActivity(
@@ -255,7 +235,6 @@ jobs:
                           )
                           true
                       }
-
                   popup.menu.add("Cloudflare WARP")
                       .setOnMenuItemClickListener {
                           openCloudflareWarp()
@@ -268,13 +247,12 @@ jobs:
               setContentView(root)
           }
 
-  '''
+          '''
 
           s = s[:start] + new_ui + s[end:]
 
           if "class MainActivity : ComponentActivity()" not in s:
               raise SystemExit("ComponentActivity conversion failed")
-
           p.write_text(s)
           print("MainActivity UI updated successfully")
           PY
