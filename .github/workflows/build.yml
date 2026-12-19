@@ -21,6 +21,7 @@ jobs:
           mkdir extracted
           unzip -q VortexVPN-GitHub-build-ready.zip -d extracted
           PROJECT_DIR=$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          test -n "$PROJECT_DIR"
           cp -R "$PROJECT_DIR"/. .
 
       - name: Fix MainActivity
@@ -28,13 +29,11 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          files = list(Path("app").rglob("MainActivity.kt"))
-          if not files:
+          p = Path("app/src/main/java/com/vortexvpn/app/MainActivity.kt")
+          if not p.exists():
               raise SystemExit("MainActivity.kt not found")
 
-          p = files[0]
           s = p.read_text()
-
           s = s.replace(
               "import android.app.Activity",
               "import androidx.activity.ComponentActivity"
