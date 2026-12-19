@@ -24,14 +24,12 @@ jobs:
           test -n "$PROJECT_DIR"
           cp -R "$PROJECT_DIR"/. .
 
-      - name: Update MainActivity
+      - name: Redesign VortexVPN
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/src/main/java/com/vortexvpn/app/MainActivity.kt")
-          if not p.exists():
-              raise SystemExit("MainActivity.kt not found")
 
+          p = Path("app/src/main/java/com/vortexvpn/app/MainActivity.kt")
           s = p.read_text()
 
           s = s.replace(
@@ -42,219 +40,224 @@ jobs:
               "class MainActivity : Activity()",
               "class MainActivity : ComponentActivity()"
           )
-          start = s.find("    private fun buildUi() {")
-          end = s.find("    /** Launches Cloudflare", start)
 
-          if start < 0 or end < 0:
-              raise SystemExit("Could not locate buildUi()")
+          start = s.index("    private fun buildUi() {")
+          end = s.index("    /** Launches Cloudflare", start)
 
-          new_ui = r'''    private fun buildUi() {
-              val bg = Color.rgb(10, 16, 29)
-              val panel = Color.rgb(22, 32, 49)
-              val accent = Color.rgb(45, 220, 180)
-              val muted = Color.rgb(160, 177, 198)
-              fun label(value: String, size: Float, color: Int = Color.WHITE) =
-                  TextView(this).apply {
-                      text = value
-                      textSize = size
-                      setTextColor(color)
+          new_ui = r'''
+              private fun buildUi() {
+                  val bg = Color.rgb(9, 15, 29)
+                  val cyan = Color.rgb(0, 220, 190)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER_HORIZONTAL
+                      setPadding(24, 20, 24, 20)
+                      setBackgroundColor(bg)
+                  }
+
+                  feedUrl = EditText(this).apply {
+                      setText(prefs.getString("feed_url", "") ?: "")
+                      hint = "HTTPS server feed URL"
+                  }
+
+                  serverList = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                  }
+
+                  val header = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+
+                  val title = TextView(this).apply {
+                      text = "VORTEX VPN"
+                      textSize = 24f
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+
+                  val menu = TextView(this).apply {
+                      text = "☰"
+                      textSize = 30f
+                      setTextColor(Color.WHITE)
                       gravity = Gravity.CENTER
-                      setPadding(8, 8, 8, 8)
+                      setPadding(15, 5, 5, 5)
                   }
-              fun button(value: String, action: () -> Unit) =
-                  Button(this).apply {
-                      text = value
+
+                  header.addView(title, LinearLayout.LayoutParams(0, 60, 1f))
+                  header.addView(menu)
+                  root.addView(header)
+
+                  root.addView(TextView(this).apply {
+                      text = "SECURE CONNECTION"
+                      textSize = 11f
+                      letterSpacing = 2f
+                      setTextColor(Color.GRAY)
+                      gravity = Gravity.CENTER
+                      setPadding(0, 5, 0, 15)
+                  })
+
+                  selectedName = TextView(this).apply {
+                      text = "No server selected"
+                      textSize = 14f
+                      setTextColor(Color.LTGRAY)
+                      gravity = Gravity.CENTER
+                      setPadding(0, 20, 0, 15)
+                  }
+                  root.addView(selectedName)
+
+                  val connectButton = TextView(this).apply {
+                      text = "⏻\nCONNECT"
+                      textSize = 23f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      background = android.graphics.drawable.GradientDrawable().apply {
+                          shape = android.graphics.drawable.GradientDrawable.OVAL
+                          setColor(cyan)
+                          setStroke(3, Color.rgb(65, 245, 220))
+                      }
+                      elevation = 20f
+                      setOnClickListener {
+                          if (selectedConfig.isNullOrBlank()) {
+                              showStatus("ابتدا یک کانفیگ WireGuard وارد کنید")
+                          } else {
+                              val intent = VpnService.prepare(this@MainActivity)
+                              if (intent != null) vpnPermission.launch(intent)
+                              else connectNow()
+                          }
+                      }
+                  }
+
+                  val size = (230 * resources.displayMetrics.density).toInt()
+                  root.addView(connectButton,
+                      LinearLayout.LayoutParams(size, size).apply {
+                          gravity = Gravity.CENTER
+                          topMargin = 25
+                          bottomMargin = 25
+                      })
+
+                  status = TextView(this).apply {
+                      text = "وضعیت: قطع اتصال"
+                      textSize = 16f
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      setPadding(0, 10, 0, 15)
+                  }
+                  root.addView(status)
+
+                  val addButton = Button(this).apply {
+                      text = "＋  افزودن کانفیگ WireGuard"
+                      textSize = 16f
                       isAllCaps = false
-                      setOnClickListener { action() }
-                  }
-
-              val root = LinearLayout(this).apply {
-                  orientation = LinearLayout.VERTICAL
-                  setPadding(20, 18, 20, 20)
-                  setBackgroundColor(bg)
-              }
-              val header = LinearLayout(this).apply {
-                  orientation = LinearLayout.HORIZONTAL
-                  gravity = Gravity.CENTER_VERTICAL
-              }
-
-              header.addView(
-                  label("VORTEX", 27f, accent),
-                  LinearLayout.LayoutParams(0, -2, 1f)
-              )
-              val menuButton = Button(this).apply {
-                  text = "☰"
-                  textSize = 23f
-                  isAllCaps = false
-              }
-              header.addView(menuButton, LinearLayout.LayoutParams(58, 52))
-              root.addView(header)
-
-              root.addView(
-                  label("اتصال امن و خصوصی", 14f, muted)
-              )
-              val card = LinearLayout(this).apply {
-                  orientation = LinearLayout.VERTICAL
-                  gravity = Gravity.CENTER
-                  setPadding(16, 25, 16, 25)
-                  setBackgroundColor(panel)
-              }
-
-              status = label("وضعیت: قطع", 19f, accent)
-              card.addView(status)
-
-              card.addView(
-                  label("پروفایل انتخاب‌شده", 12f, muted)
-              )
-              selectedName = label("پروفایلی انتخاب نشده", 15f)
-              card.addView(selectedName)
-
-              val cardParams = LinearLayout.LayoutParams(-1, -2)
-              cardParams.setMargins(0, 25, 0, 20)
-              root.addView(card, cardParams)
-              val connect = button("اتصال") {
-                  if (selectedConfig.isNullOrBlank()) {
-                      showStatus("ابتدا یک کانفیگ WireGuard وارد کنید")
-                  } else {
-                      val intent = VpnService.prepare(this@MainActivity)
-                      if (intent != null) {
-                          vpnPermission.launch(intent)
-                      } else {
-                          connectNow()
+                      setOnClickListener {
+                          filePicker.launch(arrayOf("text/*", "application/octet-stream"))
                       }
                   }
-              }
-              connect.textSize = 19f
-              connect.setTextColor(Color.rgb(5, 25, 23))
-              connect.setBackgroundTintList(
-                  android.content.res.ColorStateList.valueOf(accent)
-              )
+                  root.addView(addButton,
+                      LinearLayout.LayoutParams(-1, 58).apply {
+                          topMargin = 15
+                      })
 
-              root.addView(connect, LinearLayout.LayoutParams(-1, 62))
+                  val disconnectButton = Button(this).apply {
+                      text = "قطع اتصال"
+                      isAllCaps = false
+                      setOnClickListener { disconnectNow() }
+                  }
+                  root.addView(disconnectButton,
+                      LinearLayout.LayoutParams(-1, 52).apply {
+                          topMargin = 10
+                      })
 
-              val disconnect = button("قطع اتصال") {
-                  disconnectNow()
-              }
-              val disconnectParams = LinearLayout.LayoutParams(-1, 52)
-              disconnectParams.setMargins(0, 12, 0, 0)
-              root.addView(disconnect, disconnectParams)
+                  root.addView(TextView(this).apply {
+                      text = "WIREGUARD • PRIVATE • FAST"
+                      textSize = 10f
+                      setTextColor(Color.GRAY)
+                      gravity = Gravity.CENTER
+                      setPadding(0, 25, 0, 0)
+                  })
 
-              root.addView(
-                  label("WireGuard VPN", 12f, muted)
-              )
-              feedUrl = EditText(this).apply {
-                  setText(prefs.getString("feed_url", "") ?: "")
-                  hint = "آدرس HTTPS فهرست سرورها"
-                  setHintTextColor(Color.GRAY)
-                  setTextColor(Color.WHITE)
-                  setSingleLine(true)
-                  setPadding(12, 10, 12, 10)
-                  setBackgroundColor(panel)
-              }
-              serverList = LinearLayout(this).apply {
-                  orientation = LinearLayout.VERTICAL
-              }
+                  menu.setOnClickListener {
+                      val popup = PopupMenu(this, menu)
+                      popup.menu.add("افزودن کانفیگ")
+                      popup.menu.add("مدیریت کانفیگ")
+                      popup.menu.add("سرورهای آنلاین")
+                      popup.menu.add("Cloudflare WARP")
 
-              menuButton.setOnClickListener { anchor ->
-                  val popup = PopupMenu(this, anchor)
-                  popup.menu.add("افزودن کانفیگ WireGuard")
-                      .setOnMenuItemClickListener {
-                          filePicker.launch(
-                              arrayOf("text/*", "application/octet-stream")
-                          )
-                          true
-                      }
-                  popup.menu.add("مدیریت سرورها")
-                      .setOnMenuItemClickListener {
-                          val content = LinearLayout(this).apply {
-                              orientation = LinearLayout.VERTICAL
-                              setPadding(16, 12, 16, 12)
-                          }
-
-                          content.addView(
-                              label("فهرست سرورهای اختصاصی", 16f, Color.BLACK)
-                          )
-                          content.addView(feedUrl)
-
-                          content.addView(
-                              button("به‌روزرسانی فهرست") {
-                                  refreshServers()
+                      popup.setOnMenuItemClickListener { item ->
+                          when (item.title.toString()) {
+                              "افزودن کانفیگ" -> {
+                                  filePicker.launch(arrayOf("text/*", "application/octet-stream"))
                               }
-                          )
-                          val scroll = ScrollView(this)
-                          scroll.addView(serverList)
-                          content.addView(
-                              scroll,
-                              LinearLayout.LayoutParams(-1, 260)
-                          )
 
-                          content.addView(
-                              label("سرورهای VPNBook", 16f, Color.BLACK)
-                          )
-                          vpnBookServers.forEach { server ->
-                              content.addView(
-                                  button(server) {
-                                      selectedServer = server.substringBefore(" —")
-                                      selectedName.text =
-                                          "سرور انتخابی: $selectedServer"
-                                      try {
-                                          startActivity(
-                                              Intent(
-                                                  Intent.ACTION_VIEW,
-                                                  android.net.Uri.parse(
-                                                      "https://www.vpnbook.com/freevpn/wireguard-vpn"
-                                                  )
-                                              )
-                                          )
-                                          showStatus(
-                                              "کانفیگ را از سایت VPNBook دریافت و وارد کنید"
-                                          )
-                                      } catch (e: Exception) {
-                                          showStatus("خطا: ${e.message}")
-                                      }
+                              "مدیریت کانفیگ" -> {
+                                  val message = if (selectedConfig.isNullOrBlank()) {
+                                      "هیچ کانفیگی وارد نشده است."
+                                  } else {
+                                      "کانفیگ فعال: $selectedServer"
                                   }
-                              )
+
+                                  android.app.AlertDialog.Builder(this)
+                                      .setTitle("مدیریت کانفیگ")
+                                      .setMessage(message)
+                                      .setPositiveButton("افزودن کانفیگ") { _, _ ->
+                                          filePicker.launch(arrayOf("text/*", "application/octet-stream"))
+                                      }
+                                      .setNegativeButton("حذف کانفیگ") { _, _ ->
+                                          disconnectNow()
+                                          selectedConfig = null
+                                          selectedServer = "Imported profile"
+                                          prefs.edit()
+                                              .remove("profile")
+                                              .remove("profile_name")
+                                              .apply()
+                                          selectedName.text = "No server selected"
+                                          showStatus("کانفیگ حذف شد")
+                                      }
+                                      .setNeutralButton("بستن", null)
+                                      .show()
+                              }
+
+                              "سرورهای آنلاین" -> {
+                                  val panel = LinearLayout(this).apply {
+                                      orientation = LinearLayout.VERTICAL
+                                      setPadding(20, 10, 20, 10)
+                                  }
+
+                                  panel.addView(feedUrl)
+                                  panel.addView(Button(this).apply {
+                                      text = "دریافت فهرست سرورها"
+                                      setOnClickListener { refreshServers() }
+                                  })
+                                  panel.addView(ScrollView(this).apply {
+                                      addView(serverList)
+                                  })
+
+                                  android.app.AlertDialog.Builder(this)
+                                      .setTitle("سرورهای آنلاین")
+                                      .setView(panel)
+                                      .setPositiveButton("بستن", null)
+                                      .show()
+                              }
+
+                              "Cloudflare WARP" -> openCloudflareWarp()
                           }
-                          android.app.AlertDialog.Builder(this)
-                              .setTitle("مدیریت سرورها")
-                              .setView(content)
-                              .setPositiveButton("بستن", null)
-                              .show()
+                          true
+                      }
+                      popup.show()
+                  }
 
-                          true
-                      }
-                  popup.menu.add("وب‌سایت VPNBook")
-                      .setOnMenuItemClickListener {
-                          startActivity(
-                              Intent(
-                                  Intent.ACTION_VIEW,
-                                  android.net.Uri.parse(
-                                      "https://www.vpnbook.com/freevpn/wireguard-vpn"
-                                  )
-                              )
-                          )
-                          true
-                      }
-                  popup.menu.add("Cloudflare WARP")
-                      .setOnMenuItemClickListener {
-                          openCloudflareWarp()
-                          true
-                      }
+                  setContentView(root)
 
-                  popup.show()
+                  if (selectedConfig != null) {
+                      selectedName.text = "پروفایل انتخاب‌شده: $selectedServer"
+                  }
               }
-
-              setContentView(root)
-          }
-
           '''
 
-          s = s[:start] + new_ui + s[end:]
-
-          if "class MainActivity : ComponentActivity()" not in s:
-              raise SystemExit("ComponentActivity conversion failed")
+          s = s[:start] + new_ui + "\n" + s[end:]
           p.write_text(s)
-          print("MainActivity UI updated successfully")
+          print("VortexVPN UI updated")
           PY
 
       - name: Set up Java
